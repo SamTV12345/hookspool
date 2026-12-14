@@ -1,3 +1,3 @@
 # Von der Tekton-Pipeline gepflegt, ArgoCD liest diese Datei zusaetzlich zum Chart in argocd-services.
 image:
-  digest: ""
+  digest: sha256:9e63c526ab5de3740e6c069473da39b5a66771551d09ebdb0e20087b34fae0eb
