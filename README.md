@@ -50,7 +50,14 @@ TARGET_URL=http://localhost:9999 SECRETS_DIR=dev/secrets DB_PATH=dev/queue.db go
 # Oberfläche: http://localhost:8081
 ```
 
+## Deployment
+
+Helm-Chart, ArgoCD-Application und Umschalt-Anleitung stehen in `argocd-services` unter `apps/hookspool`.
+Hier liegt nur `deploy/values.yaml` mit dem Image-Digest, die ArgoCD als zweite Quelle liest.
+
 ## Release
 
 Ein Push auf `main` startet die Tekton-Pipeline `hookspool-release` (Repo `argocd-services`):
 Tests, dann Multi-Arch-Image (amd64, arm64) nach `ghcr.io/samtv12345/hookspool` mit den Tags `<commit>` und `latest`.
+Zum Schluss traegt die Pipeline den Digest in `deploy/values.yaml` ein und committet mit `[skip ci]`,
+ArgoCD rollt ihn aus. Vor dem naechsten eigenen Push also `git pull --rebase`.
