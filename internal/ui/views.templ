@@ -1,0 +1,147 @@
+package ui
+
+import (
+	"fmt"
+
+	"github.com/SamTV12345/hookspool/internal/store"
+)
+
+templ page(title string, content templ.Component) {
+	<!DOCTYPE html>
+	<html lang="de">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · hookspool</title>
+			<link rel="stylesheet" href="/static/app.css"/>
+			<script src="/static/app.js" defer></script>
+		</head>
+		<body>
+			<header>
+				<a href="/" class="brand">hookspool</a>
+				<span id="conn" role="status"></span>
+			</header>
+			<main>
+				@content
+			</main>
+			<p id="notice" role="alert" hidden></p>
+		</body>
+	</html>
+}
+
+templ dashboard(s Snapshot) {
+	<div id="live">
+		if s.Target.Down {
+			<section class="banner">
+				<div>
+					<strong>Ziel nicht erreichbar</strong> seit { clock(s.Target.Since) }.
+					Nächster Versuch um { clock(s.Target.NextTry) }.
+					<div class="muted">{ s.Target.LastError }</div>
+				</div>
+				@action("/retry-now", "Jetzt versuchen")
+			</section>
+		}
+		<dl class="counts">
+			<div>
+				<dt>In der Warteschlange</dt>
+				<dd>{ fmt.Sprint(s.Counts.Pending) }</dd>
+			</div>
+			<div>
+				<dt>Zugestellt</dt>
+				<dd class="ok">{ fmt.Sprint(s.Counts.Done) }</dd>
+			</div>
+			<div>
+				<dt>Verworfen</dt>
+				<dd class="bad">{ fmt.Sprint(s.Counts.Dead) }</dd>
+			</div>
+		</dl>
+		<h2>Warteschlange</h2>
+		@table(s.Queue, "Nichts in der Warteschlange.")
+		<h2>Verlauf</h2>
+		@table(s.History, "Noch nichts zugestellt.")
+	</div>
+}
+
+templ table(hooks []store.Hook, empty string) {
+	if len(hooks) == 0 {
+		<p class="muted">{ empty }</p>
+	} else {
+		<div class="scroll">
+			<table>
+				<thead>
+					<tr>
+						<th>#</th>
+						<th>Empfangen</th>
+						<th>Event</th>
+						<th>Repository</th>
+						<th>Ref</th>
+						<th>Status</th>
+						<th>Versuche</th>
+						<th>Ergebnis</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, h := range hooks {
+						<tr>
+							<td><a href={ templ.SafeURL(fmt.Sprintf("/hooks/%d", h.ID)) }>{ fmt.Sprint(h.ID) }</a></td>
+							<td>{ clock(h.Received) }</td>
+							<td>{ h.Event }</td>
+							<td class="repo">{ subject(h) }</td>
+							<td>{ h.Ref }</td>
+							<td>
+								<span class={ "badge", string(h.Status) }>{ statusText(h) }</span>
+								if h.RedeliveryOf != 0 {
+									<span class="muted">von #{ fmt.Sprint(h.RedeliveryOf) }</span>
+								}
+							</td>
+							<td>{ fmt.Sprint(h.Attempts) }</td>
+							<td class="result">{ result(h) }</td>
+							<td>
+								@actions(h)
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
+}
+
+templ actions(h store.Hook) {
+	if h.Status == store.Pending {
+		@action(fmt.Sprintf("/hooks/%d/discard", h.ID), "Verwerfen")
+	} else {
+		@action(fmt.Sprintf("/hooks/%d/redeliver", h.ID), "Erneut zustellen")
+	}
+}
+
+templ action(url string, label string) {
+	<form method="post" action={ templ.SafeURL(url) }>
+		<button type="submit">{ label }</button>
+	</form>
+}
+
+templ detail(h store.Hook) {
+	<h1>Webhook #{ fmt.Sprint(h.ID) } <span class={ "badge", string(h.Status) }>{ statusText(h) }</span></h1>
+	<p>{ h.Event } · { subject(h) } { h.Ref } · empfangen { clock(h.Received) }</p>
+	if !h.Finished.IsZero() {
+		<p>Erledigt { clock(h.Finished) } { result(h) }</p>
+	}
+	@actions(h)
+	<h2>Header</h2>
+	<div class="scroll">
+		<table>
+			<tbody>
+				for _, name := range headerNames(h.Headers) {
+					<tr>
+						<th>{ name }</th>
+						<td>{ h.Headers[name] }</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+	<h2>Payload</h2>
+	<pre>{ pretty(h.Body) }</pre>
+}

@@ -1,0 +1,6 @@
+/hookspool
+/dev/
+*.db
+*.db-wal
+*.db-shm
+.idea/
