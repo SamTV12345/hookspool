@@ -8,7 +8,7 @@ GitHub ─▶ :8080 hookspool ─▶ EventListener
               └─ :8081 Live-Oberfläche (nur intern)
 ```
 
-## Verhalten
+## Verhalten der App
 
 - Prüft `X-Hub-Signature-256`, speichert den Hook in SQLite und antwortet mit `202`.
 - Stellt Body und GitHub-Header unverändert zu, ältester zuerst.
